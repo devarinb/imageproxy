@@ -1,0 +1,49 @@
+# Self-hosted image transformation stack.
+#
+#   nginx (public host URL + disk cache)  ->  imgproxy (libvips transform engine)
+#
+# nginx is the only service published to the host; imgproxy stays on the internal
+# compose network. Copy .env.example to .env and edit it before `docker compose up`.
+
+services:
+  imgproxy:
+    # Pinned by digest. To upgrade, set IMGPROXY_IMAGE in .env to a newer digest.
+    image: ${IMGPROXY_IMAGE:-ghcr.io/imgproxy/imgproxy@sha256:b4f19110184d9671e3248ebc39083e977217729d8651123f0f5729a8730af938}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Bind on the internal network only (not published to the host).
+      IMGPROXY_BIND: ":8080"
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "imgproxy", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      imgproxy:
+        condition: service_healthy
+    ports:
+      # Public entrypoint. Set BIND_ADDR=127.0.0.1 to expose only to a same-host
+      # reverse proxy; 0.0.0.0 publishes on all interfaces.
+      - "${BIND_ADDR:-0.0.0.0}:${PUBLIC_PORT:-8080}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Persistent disk cache for transformed images.
+      - img_cache:/var/cache/nginx/img
+    healthcheck:
+      # Use 127.0.0.1 (not localhost): the server block listens on IPv4 only, but
+      # BusyBox wget would resolve localhost to ::1 first and report unhealthy.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  img_cache:

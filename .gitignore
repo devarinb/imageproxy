@@ -1,0 +1,17 @@
+# Secrets / local config — never commit
+.env
+.env.*
+!.env.example
+
+# Local cache and test artifacts
+cache/
+*.webp
+*.avif
+out*.jpg
+out*.png
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
