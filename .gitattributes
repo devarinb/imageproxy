@@ -1,0 +1,8 @@
+# Files consumed by Linux (shell shebangs, container configs) must stay LF —
+# a CRLF in deploy.sh would break its shebang on the server. This holds even
+# when the repo is cloned on Windows with core.autocrlf=true.
+*.sh         text eol=lf
+*.conf       text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+.env.example text eol=lf
